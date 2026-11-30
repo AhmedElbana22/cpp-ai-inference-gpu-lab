@@ -30,6 +30,7 @@ add_executable(cpp_local_llm_inference_workbench
     src/application.cpp
     src/cli.cpp
     src/validation.cpp
+    src/tensor.cpp
     src/backends/mock_inference_backend.cpp
     include/workbench/models.hpp
     include/workbench/application.hpp
@@ -37,6 +38,7 @@ add_executable(cpp_local_llm_inference_workbench
     include/workbench/inference_backend.hpp
     include/workbench/mock_inference_backend.hpp
     include/workbench/validation.hpp
+    include/workbench/tensor.hpp
 )
 
 target_include_directories(cpp_local_llm_inference_workbench PRIVATE
@@ -62,5 +64,22 @@ if(BUILD_TESTING)
     add_test(
         NAME workbench_validation_tests
         COMMAND workbench_validation_tests
+    )
+
+    add_executable(workbench_tensor_tests
+        tests/tensor_tests.cpp
+        src/tensor.cpp
+        include/workbench/tensor.hpp
+    )
+
+    target_include_directories(workbench_tensor_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    configure_workbench_target(workbench_tensor_tests)
+
+    add_test(
+        NAME workbench_tensor_tests
+        COMMAND workbench_tensor_tests
     )
 endif()
