@@ -1,13 +1,13 @@
 # C++ AI Inference & GPU Acceleration Lab
 
 **Main application:** C++ Local LLM Inference Workbench  
-**Current milestone:** Phase 06 - Tensor Fundamentals & Data Representation
+**Current milestone:** Phase 07 - Linear Algebra & Tensor Operations
 
 ## Project objective
 
 This repository is being developed incrementally into a C++ application for local large-language-model inference. Planned development includes inference-runtime integration, CPU and GPU execution, benchmarking, and CUDA experiments.
 
-The application has an interactive command-line interface (CLI), reusable application data contracts, and a modular architecture with CLI, application, and inference-backend responsibilities. The CLI supports `help`, `status`, and `exit`. The application depends on the `InferenceBackend` abstraction and receives a `MockInferenceBackend` through dependency injection. Phase 05 adds reusable configuration validation and a dependency-free CTest test executable. **No model is loaded and no real inference runtime, CUDA code, or external library is included at this stage.** Future Phases should extend this repository while preserving its project identity and established engineering decisions.
+The application has an interactive command-line interface (CLI), reusable application data contracts, and a modular architecture with CLI, application, and inference-backend responsibilities. The CLI supports `help`, `status`, and `exit`. The application depends on the `InferenceBackend` abstraction and receives a `MockInferenceBackend` through dependency injection. Phase 05 adds reusable configuration validation; the repository now has separate dependency-free CTest executables for configuration validation, Tensor representation, and Tensor operations. **No model is loaded and no real inference runtime, CUDA code, or external library is included at this stage.** Future Phases should extend this repository while preserving its project identity and established engineering decisions.
 
 ## Current data models
 
@@ -33,7 +33,7 @@ The validation functions are independent of CLI interaction and inference execut
 
 Phase 06 introduces `workbench::Tensor`, a small educational CPU tensor declared in `include/workbench/tensor.hpp` and implemented in `src/tensor.cpp`. It stores a general positive-dimensional shape as `std::vector<std::size_t>` and numerical values in one flat `std::vector<float>`. The class exposes read-only shape and data access, rank, element count, checked linear indexing, and checked two-dimensional row/column indexing using row-major layout.
 
-The constructor rejects an empty shape, zero-sized dimensions, element-count overflow, and a mismatch between the shape product and the supplied data size. The current implementation intentionally does not represent rank-0 scalars: shape must contain at least one dimension. It is an educational CPU representation only; it does not implement arithmetic, matrix multiplication, automatic differentiation, GPU storage, model loading, or inference.
+The constructor rejects an empty shape, zero-sized dimensions, element-count overflow, and a mismatch between the shape product and the supplied data size. The current implementation intentionally does not represent rank-0 scalars: shape must contain at least one dimension. The `Tensor` class remains a storage and indexing abstraction without arithmetic member functions; Phase 07 adds arithmetic as separate free functions in the tensor-operations module. Automatic differentiation, GPU storage, model loading, and inference remain out of scope.
 
 Example:
 
@@ -48,6 +48,35 @@ const float matrix_value = matrix_tensor.at(1, 2);          // 6.0F
 ```
 
 The implementation is tested separately by `workbench_tensor_tests`, while the Phase 05 validation tests remain a separate CTest target.
+
+
+## Tensor operations
+
+Phase 07 adds a separate CPU numerical-operations module in `include/workbench/tensor_ops.hpp` and `src/tensor_ops.cpp`. The existing `Tensor` class remains responsible only for shape, flat storage, and checked access. The operations accept input tensors by const reference and return new results without modifying their inputs.
+
+| Function | Behavior | Compatibility requirement | Time complexity |
+| --- | --- | --- | --- |
+| `add(lhs, rhs)` | Element-wise addition | Exact shape match | O(N), where N is the element count |
+| `scale(tensor, scalar)` | Multiply every element by a scalar | Any valid tensor shape | O(N) |
+| `dot(lhs, rhs)` | Vector dot product | Both rank 1 and equal length | O(N) |
+| `matmul(lhs, rhs)` | Standard matrix multiplication | Both rank 2; lhs columns equal rhs rows | O(m × n × p) for `(m, n)` times `(n, p)` |
+
+All tensor values are held in a flat row-major `std::vector<float>`. Matrix multiplication uses offsets `row * columns + column` when addressing each matrix. Invalid ranks or incompatible dimensions throw `std::invalid_argument`. Matrix multiplication checks the output element-count calculation before allocating its result buffer.
+
+Example:
+
+```cpp
+#include "workbench/tensor_ops.hpp"
+
+const workbench::Tensor a({2, 3}, {1, 2, 3, 4, 5, 6});
+const workbench::Tensor b({3, 2}, {7, 8, 9, 10, 11, 12});
+const workbench::Tensor product = workbench::matmul(a, b);
+
+// product.shape() == {2, 2}
+// product.data() == {58, 64, 139, 154}
+```
+
+This milestone implements educational CPU operations only. It does not add broadcasting, transposition, optimized kernels, BLAS, parallel execution, automatic differentiation, neural-network layers, CUDA, or inference.
 
 ## Prerequisites
 
@@ -92,25 +121,29 @@ cpp-ai-inference-gpu-lab/
 │       ├── inference_backend.hpp
 │       ├── mock_inference_backend.hpp
 │       ├── validation.hpp
-│       └── tensor.hpp
+│       ├── tensor.hpp
+│       └── tensor_ops.hpp
 ├── src/
 │   ├── main.cpp
 │   ├── application.cpp
 │   ├── cli.cpp
 │   ├── validation.cpp
 │   ├── tensor.cpp
+│   ├── tensor_ops.cpp
 │   └── backends/
 │       └── mock_inference_backend.cpp
 ├── tests/
 │   ├── validation_tests.cpp
-│   └── tensor_tests.cpp
+│   ├── tensor_tests.cpp
+│   └── tensor_ops_tests.cpp
 └── docs/
     ├── Phase-01-setup.md
     ├── Phase-02-cli.md
     ├── Phase-03-data-modeling.md
     ├── Phase-04-architecture.md
     ├── Phase-05-resource-management.md
-    └── Phase-06-tensor-fundamentals.md
+    ├── Phase-06-tensor-fundamentals.md
+    └── Phase-07-linear-algebra.md
 ```
 
 The repository contains only the files needed by the completed Phases. New directories and modules will be introduced when later features require them.
@@ -135,13 +168,13 @@ The `--config Release` option supports multi-configuration generators such as Vi
 
 ## Run the tests
 
-The project registers two dependency-free test executables with CTest. From the project root, run:
+The project registers three dependency-free test executables with CTest. From the project root, run:
 
 ```sh
 cmake -E chdir build ctest -C Release --output-on-failure
 ```
 
-This works with single- and multi-configuration generators. CTest runs two independent test executables: `workbench_validation_tests` retains the Phase 05 configuration-validation and alternative-backend checks, while `workbench_tensor_tests` covers valid vector and matrix tensors, shape/rank/element counts, row-major indexing, invalid shapes, size overflow, and invalid indexing. Both use explicit checks that remain active in Release builds and return a non-zero exit code on failure. To omit the test targets, configure with `-DBUILD_TESTING=OFF`.
+This works with single- and multi-configuration generators. CTest runs three independent test executables: `workbench_validation_tests` retains the Phase 05 configuration-validation and alternative-backend checks, while `workbench_tensor_tests` covers valid vector and matrix tensors, shape/rank/element counts, row-major indexing, invalid shapes, size overflow, and invalid indexing. `workbench_tensor_ops_tests` covers addition, scalar multiplication, vector dot product, matrix multiplication, shape/rank validation, row-major result values, and input immutability. All use explicit checks that remain active in Release builds and return a non-zero exit code on failure. To omit the test targets, configure with `-DBUILD_TESTING=OFF`.
 
 ## Run
 
@@ -200,7 +233,7 @@ Available commands:
 
 Application: C++ Local LLM Inference Workbench
 Project: C++ AI Inference & GPU Acceleration Lab
-Development stage: Phase 06 - Tensor Fundamentals & Data Representation
+Development stage: Phase 07 - Linear Algebra & Tensor Operations
 Status: Initialized
 Model configured: No
 Model name: Not configured
@@ -226,13 +259,13 @@ Run the following from the project root if this repository has not already been 
 ```sh
 git init
 git add CMakeLists.txt README.md .gitignore include src tests docs
-git commit -m "Add CPU tensor fundamentals and tests"
+git commit -m "Add CPU tensor operations and tests"
 ```
 
 Build output is ignored by `.gitignore`. The distributable project ZIP intentionally excludes the `.git` directory.
 
 ## Engineering decisions and Phase documentation
 
-The initial tooling and architecture decisions are documented in [docs/Phase-01-setup.md](docs/Phase-01-setup.md). Phase 02's function responsibilities, input handling, command flow, and design trade-offs are documented in [docs/Phase-02-cli.md](docs/Phase-02-cli.md). Phase 03's data contracts, type choices, composition, const references, and extension trade-offs are documented in [docs/Phase-03-data-modeling.md](docs/Phase-03-data-modeling.md). Phase 04's layer responsibilities, backend abstraction, polymorphism, dependency injection, and alternatives are documented in [docs/Phase-04-architecture.md](docs/Phase-04-architecture.md). Phase 05's lifetime and ownership choices, RAII, smart-pointer trade-offs, configuration validation, error-handling strategy, and CTest setup are documented in [docs/Phase-05-resource-management.md](docs/Phase-05-resource-management.md). Phase 06's tensor concepts, flat data representation, row-major indexing, class invariants, exception behavior, and testing are documented in [docs/Phase-06-tensor-fundamentals.md](docs/Phase-06-tensor-fundamentals.md).
+The initial tooling and architecture decisions are documented in [docs/Phase-01-setup.md](docs/Phase-01-setup.md). Phase 02's function responsibilities, input handling, command flow, and design trade-offs are documented in [docs/Phase-02-cli.md](docs/Phase-02-cli.md). Phase 03's data contracts, type choices, composition, const references, and extension trade-offs are documented in [docs/Phase-03-data-modeling.md](docs/Phase-03-data-modeling.md). Phase 04's layer responsibilities, backend abstraction, polymorphism, dependency injection, and alternatives are documented in [docs/Phase-04-architecture.md](docs/Phase-04-architecture.md). Phase 05's lifetime and ownership choices, RAII, smart-pointer trade-offs, configuration validation, error-handling strategy, and CTest setup are documented in [docs/Phase-05-resource-management.md](docs/Phase-05-resource-management.md). Phase 06's tensor concepts, flat data representation, row-major indexing, class invariants, exception behavior, and testing are documented in [docs/Phase-06-tensor-fundamentals.md](docs/Phase-06-tensor-fundamentals.md). Phase 07's CPU tensor operations, compatibility rules, row-major matrix multiplication, complexity, and test coverage are documented in [docs/Phase-07-linear-algebra.md](docs/Phase-07-linear-algebra.md).
 
-The project retains its CMake-based build, C++17 requirement, compiler warning settings, and original application executable target. The CLI is implemented in `src/cli.cpp`, command coordination is handled by `src/application.cpp`, and `src/main.cpp` is the composition root. The four passive data structures remain in `models.hpp`; validation is implemented separately in `validation.cpp`; and the educational Tensor is implemented in `tensor.cpp` with its declaration in `tensor.hpp`. The application depends on `InferenceBackend`, not on the mock implementation. CTest runs the standalone validation and Tensor tests without an external framework. No Python, PyTorch, Transformers, CUDA, llama.cpp, model files, inference libraries, or third-party C++ dependencies are introduced.
+The project retains its CMake-based build, C++17 requirement, compiler warning settings, and original application executable target. The CLI is implemented in `src/cli.cpp`, command coordination is handled by `src/application.cpp`, and `src/main.cpp` is the composition root. The four passive data structures remain in `models.hpp`; validation is implemented separately in `validation.cpp`; and the educational Tensor is implemented in `tensor.cpp` with its declaration in `tensor.hpp`. Numerical operations are implemented separately in `tensor_ops.cpp` and declared in `tensor_ops.hpp`. The application depends on `InferenceBackend`, not on the mock implementation. CTest runs separate validation, Tensor, and Tensor-operation test executables without an external framework. No Python, PyTorch, Transformers, CUDA, llama.cpp, model files, inference libraries, or third-party C++ dependencies are introduced.
