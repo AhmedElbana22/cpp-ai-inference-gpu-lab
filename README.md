@@ -1,13 +1,13 @@
 # C++ AI Inference & GPU Acceleration Lab
 
 **Main application:** C++ Local LLM Inference Workbench  
-**Current milestone:** Phase 07 - Linear Algebra & Tensor Operations
+**Current milestone:** Phase 08 - Neural Network Fundamentals & Single-Neuron Forward Propagation
 
 ## Project objective
 
 This repository is being developed incrementally into a C++ application for local large-language-model inference. Planned development includes inference-runtime integration, CPU and GPU execution, benchmarking, and CUDA experiments.
 
-The application has an interactive command-line interface (CLI), reusable application data contracts, and a modular architecture with CLI, application, and inference-backend responsibilities. The CLI supports `help`, `status`, and `exit`. The application depends on the `InferenceBackend` abstraction and receives a `MockInferenceBackend` through dependency injection. Phase 05 adds reusable configuration validation; the repository now has separate dependency-free CTest executables for configuration validation, Tensor representation, and Tensor operations. **No model is loaded and no real inference runtime, CUDA code, or external library is included at this stage.** Future Phases should extend this repository while preserving its project identity and established engineering decisions.
+The application has an interactive command-line interface (CLI), reusable application data contracts, and a modular architecture with CLI, application, and inference-backend responsibilities. The CLI supports `help`, `status`, and `exit`. The application depends on the `InferenceBackend` abstraction and receives a `MockInferenceBackend` through dependency injection. Phase 05 adds reusable configuration validation; the repository has separate dependency-free CTest executables for configuration validation, Tensor representation, Tensor operations, and neural-network fundamentals. Phase 08 adds scalar activation functions, element-wise tensor activation, and a single-neuron forward calculation using the existing vector dot product. **No model is loaded and no real inference runtime, CUDA code, or external library is included at this stage.** Future Phases should extend this repository while preserving its project identity and established engineering decisions.
 
 ## Current data models
 
@@ -33,7 +33,7 @@ The validation functions are independent of CLI interaction and inference execut
 
 Phase 06 introduces `workbench::Tensor`, a small educational CPU tensor declared in `include/workbench/tensor.hpp` and implemented in `src/tensor.cpp`. It stores a general positive-dimensional shape as `std::vector<std::size_t>` and numerical values in one flat `std::vector<float>`. The class exposes read-only shape and data access, rank, element count, checked linear indexing, and checked two-dimensional row/column indexing using row-major layout.
 
-The constructor rejects an empty shape, zero-sized dimensions, element-count overflow, and a mismatch between the shape product and the supplied data size. The current implementation intentionally does not represent rank-0 scalars: shape must contain at least one dimension. The `Tensor` class remains a storage and indexing abstraction without arithmetic member functions; Phase 07 adds arithmetic as separate free functions in the tensor-operations module. Automatic differentiation, GPU storage, model loading, and inference remain out of scope.
+The constructor rejects an empty shape, zero-sized dimensions, element-count overflow, and a mismatch between the shape product and the supplied data size. The current implementation intentionally does not represent rank-0 scalars: shape must contain at least one dimension. The `Tensor` class remains a storage and indexing abstraction without arithmetic member functions; Phases 07 and 08 add numerical behavior as separate free functions in their respective modules. Automatic differentiation, GPU storage, model loading, and inference remain out of scope.
 
 Example:
 
@@ -77,6 +77,30 @@ const workbench::Tensor product = workbench::matmul(a, b);
 ```
 
 This milestone implements educational CPU operations only. It does not add broadcasting, transposition, optimized kernels, BLAS, parallel execution, automatic differentiation, neural-network layers, CUDA, or inference.
+
+## Neural network fundamentals and single-neuron forward propagation
+
+Phase 08 introduces `ActivationType` (`ReLU`, `Sigmoid`, and `Tanh`), the scalar `activate()` function, `applyActivation()` for element-wise tensor activation, and `neuronForward()` for one artificial neuron's forward calculation. These declarations are in `include/workbench/neural_network.hpp`, with implementation in `src/neural_network.cpp`. The module reuses the Phase 07 `dot()` operation: a neuron calculates `activate(dot(inputs, weights) + bias, activation)`. Both input tensors must be rank 1 with equal lengths.
+
+The sigmoid implementation uses a two-branch equivalent expression to reduce overflow risk for large positive or negative inputs. Tensor activation returns a new tensor with the same shape, and the original tensor is not modified. Unsupported activation enum values throw `std::invalid_argument`.
+
+Example:
+
+```cpp
+#include "workbench/neural_network.hpp"
+
+const workbench::Tensor inputs({2}, {1.0F, 2.0F});
+const workbench::Tensor weights({2}, {0.5F, 0.25F});
+
+const float relu_output = workbench::neuronForward(
+    inputs, weights, -0.5F, workbench::ActivationType::ReLU); // 0.5F
+const float sigmoid_output = workbench::neuronForward(
+    inputs, weights, -0.5F, workbench::ActivationType::Sigmoid); // ~0.622459F
+const float tanh_output = workbench::neuronForward(
+    inputs, weights, -0.5F, workbench::ActivationType::Tanh); // ~0.462117F
+```
+
+This is a single-neuron educational CPU implementation. It does not add dense layers, training, backpropagation, loss functions, optimizers, automatic differentiation, CUDA, external ML libraries, model loading, or inference. Details and trade-offs are documented in [docs/Phase-08-neural-network-fundamentals.md](docs/Phase-08-neural-network-fundamentals.md).
 
 ## Prerequisites
 
@@ -122,7 +146,8 @@ cpp-ai-inference-gpu-lab/
 │       ├── mock_inference_backend.hpp
 │       ├── validation.hpp
 │       ├── tensor.hpp
-│       └── tensor_ops.hpp
+│       ├── tensor_ops.hpp
+│       └── neural_network.hpp
 ├── src/
 │   ├── main.cpp
 │   ├── application.cpp
@@ -130,12 +155,14 @@ cpp-ai-inference-gpu-lab/
 │   ├── validation.cpp
 │   ├── tensor.cpp
 │   ├── tensor_ops.cpp
+│   ├── neural_network.cpp
 │   └── backends/
 │       └── mock_inference_backend.cpp
 ├── tests/
 │   ├── validation_tests.cpp
 │   ├── tensor_tests.cpp
-│   └── tensor_ops_tests.cpp
+│   ├── tensor_ops_tests.cpp
+│   └── neural_network_tests.cpp
 └── docs/
     ├── Phase-01-setup.md
     ├── Phase-02-cli.md
@@ -143,7 +170,8 @@ cpp-ai-inference-gpu-lab/
     ├── Phase-04-architecture.md
     ├── Phase-05-resource-management.md
     ├── Phase-06-tensor-fundamentals.md
-    └── Phase-07-linear-algebra.md
+    ├── Phase-07-linear-algebra.md
+    └── Phase-08-neural-network-fundamentals.md
 ```
 
 The repository contains only the files needed by the completed Phases. New directories and modules will be introduced when later features require them.
@@ -168,13 +196,13 @@ The `--config Release` option supports multi-configuration generators such as Vi
 
 ## Run the tests
 
-The project registers three dependency-free test executables with CTest. From the project root, run:
+The project registers four dependency-free test executables with CTest. From the project root, run:
 
 ```sh
 cmake -E chdir build ctest -C Release --output-on-failure
 ```
 
-This works with single- and multi-configuration generators. CTest runs three independent test executables: `workbench_validation_tests` retains the Phase 05 configuration-validation and alternative-backend checks, while `workbench_tensor_tests` covers valid vector and matrix tensors, shape/rank/element counts, row-major indexing, invalid shapes, size overflow, and invalid indexing. `workbench_tensor_ops_tests` covers addition, scalar multiplication, vector dot product, matrix multiplication, shape/rank validation, row-major result values, and input immutability. All use explicit checks that remain active in Release builds and return a non-zero exit code on failure. To omit the test targets, configure with `-DBUILD_TESTING=OFF`.
+This works with single- and multi-configuration generators. CTest runs four independent test executables: `workbench_validation_tests` retains the Phase 05 configuration-validation and alternative-backend checks, while `workbench_tensor_tests` covers valid vector and matrix tensors, shape/rank/element counts, row-major indexing, invalid shapes, size overflow, and invalid indexing. `workbench_tensor_ops_tests` covers addition, scalar multiplication, vector dot product, matrix multiplication, shape/rank validation, row-major result values, and input immutability. `workbench_neural_network_tests` covers ReLU, sigmoid, tanh, stable sigmoid behavior for large inputs, vector and matrix activation, shape preservation, input immutability, all three single-neuron example outputs, invalid dimensions, and unsupported activation values. All use explicit checks that remain active in Release builds and return a non-zero exit code on failure. To omit the test targets, configure with `-DBUILD_TESTING=OFF`.
 
 ## Run
 
@@ -233,7 +261,7 @@ Available commands:
 
 Application: C++ Local LLM Inference Workbench
 Project: C++ AI Inference & GPU Acceleration Lab
-Development stage: Phase 07 - Linear Algebra & Tensor Operations
+Development stage: Phase 08 - Neural Network Fundamentals & Single-Neuron Forward Propagation
 Status: Initialized
 Model configured: No
 Model name: Not configured
@@ -266,6 +294,6 @@ Build output is ignored by `.gitignore`. The distributable project ZIP intention
 
 ## Engineering decisions and Phase documentation
 
-The initial tooling and architecture decisions are documented in [docs/Phase-01-setup.md](docs/Phase-01-setup.md). Phase 02's function responsibilities, input handling, command flow, and design trade-offs are documented in [docs/Phase-02-cli.md](docs/Phase-02-cli.md). Phase 03's data contracts, type choices, composition, const references, and extension trade-offs are documented in [docs/Phase-03-data-modeling.md](docs/Phase-03-data-modeling.md). Phase 04's layer responsibilities, backend abstraction, polymorphism, dependency injection, and alternatives are documented in [docs/Phase-04-architecture.md](docs/Phase-04-architecture.md). Phase 05's lifetime and ownership choices, RAII, smart-pointer trade-offs, configuration validation, error-handling strategy, and CTest setup are documented in [docs/Phase-05-resource-management.md](docs/Phase-05-resource-management.md). Phase 06's tensor concepts, flat data representation, row-major indexing, class invariants, exception behavior, and testing are documented in [docs/Phase-06-tensor-fundamentals.md](docs/Phase-06-tensor-fundamentals.md). Phase 07's CPU tensor operations, compatibility rules, row-major matrix multiplication, complexity, and test coverage are documented in [docs/Phase-07-linear-algebra.md](docs/Phase-07-linear-algebra.md).
+The initial tooling and architecture decisions are documented in [docs/Phase-01-setup.md](docs/Phase-01-setup.md). Phase 02's function responsibilities, input handling, command flow, and design trade-offs are documented in [docs/Phase-02-cli.md](docs/Phase-02-cli.md). Phase 03's data contracts, type choices, composition, const references, and extension trade-offs are documented in [docs/Phase-03-data-modeling.md](docs/Phase-03-data-modeling.md). Phase 04's layer responsibilities, backend abstraction, polymorphism, dependency injection, and alternatives are documented in [docs/Phase-04-architecture.md](docs/Phase-04-architecture.md). Phase 05's lifetime and ownership choices, RAII, smart-pointer trade-offs, configuration validation, error-handling strategy, and CTest setup are documented in [docs/Phase-05-resource-management.md](docs/Phase-05-resource-management.md). Phase 06's tensor concepts, flat data representation, row-major indexing, class invariants, exception behavior, and testing are documented in [docs/Phase-06-tensor-fundamentals.md](docs/Phase-06-tensor-fundamentals.md). Phase 07's CPU tensor operations, compatibility rules, row-major matrix multiplication, complexity, and test coverage are documented in [docs/Phase-07-linear-algebra.md](docs/Phase-07-linear-algebra.md). Phase 08's activation functions, stable sigmoid calculation, tensor activation, single-neuron forward propagation, and testing decisions are documented in [docs/Phase-08-neural-network-fundamentals.md](docs/Phase-08-neural-network-fundamentals.md).
 
-The project retains its CMake-based build, C++17 requirement, compiler warning settings, and original application executable target. The CLI is implemented in `src/cli.cpp`, command coordination is handled by `src/application.cpp`, and `src/main.cpp` is the composition root. The four passive data structures remain in `models.hpp`; validation is implemented separately in `validation.cpp`; and the educational Tensor is implemented in `tensor.cpp` with its declaration in `tensor.hpp`. Numerical operations are implemented separately in `tensor_ops.cpp` and declared in `tensor_ops.hpp`. The application depends on `InferenceBackend`, not on the mock implementation. CTest runs separate validation, Tensor, and Tensor-operation test executables without an external framework. No Python, PyTorch, Transformers, CUDA, llama.cpp, model files, inference libraries, or third-party C++ dependencies are introduced.
+The project retains its CMake-based build, C++17 requirement, compiler warning settings, and original application executable target. The CLI is implemented in `src/cli.cpp`, command coordination is handled by `src/application.cpp`, and `src/main.cpp` is the composition root. The four passive data structures remain in `models.hpp`; validation is implemented separately in `validation.cpp`; and the educational Tensor is implemented in `tensor.cpp` with its declaration in `tensor.hpp`. Numerical operations are implemented separately in `tensor_ops.cpp` and declared in `tensor_ops.hpp`. Neural-network fundamentals are implemented in `neural_network.cpp` and declared in `neural_network.hpp`, reusing the existing dot product. The application depends on `InferenceBackend`, not on the mock implementation. CTest runs separate validation, Tensor, Tensor-operation, and neural-network test executables without an external framework. No Python, PyTorch, Transformers, CUDA, llama.cpp, model files, inference libraries, or third-party C++ dependencies are introduced.

@@ -32,6 +32,7 @@ add_executable(cpp_local_llm_inference_workbench
     src/validation.cpp
     src/tensor.cpp
     src/tensor_ops.cpp
+    src/neural_network.cpp
     src/backends/mock_inference_backend.cpp
     include/workbench/models.hpp
     include/workbench/application.hpp
@@ -41,6 +42,7 @@ add_executable(cpp_local_llm_inference_workbench
     include/workbench/validation.hpp
     include/workbench/tensor.hpp
     include/workbench/tensor_ops.hpp
+    include/workbench/neural_network.hpp
 )
 
 target_include_directories(cpp_local_llm_inference_workbench PRIVATE
@@ -102,5 +104,26 @@ if(BUILD_TESTING)
     add_test(
         NAME workbench_tensor_ops_tests
         COMMAND workbench_tensor_ops_tests
+    )
+
+    add_executable(workbench_neural_network_tests
+        tests/neural_network_tests.cpp
+        src/tensor.cpp
+        src/tensor_ops.cpp
+        src/neural_network.cpp
+        include/workbench/tensor.hpp
+        include/workbench/tensor_ops.hpp
+        include/workbench/neural_network.hpp
+    )
+
+    target_include_directories(workbench_neural_network_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    configure_workbench_target(workbench_neural_network_tests)
+
+    add_test(
+        NAME workbench_neural_network_tests
+        COMMAND workbench_neural_network_tests
     )
 endif()
