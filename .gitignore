@@ -52,3 +52,30 @@ CMakeUserPresets.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Python virtual environments and generated interpreter files
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python test, type-checker, and packaging caches
+.pytest_cache/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.tox/
+.nox/
+htmlcov/
+.coverage
+coverage.xml
+*.egg-info/
+dist/
+build-python/
+
+# Hugging Face / Transformers local caches and downloaded model artifacts
+.cache/huggingface/
+.cache/torch/
+.huggingface/
