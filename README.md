@@ -1,13 +1,13 @@
 # C++ AI Inference & GPU Acceleration Lab
 
 **Main application:** C++ Local LLM Inference Workbench  
-**Current milestone:** Phase 08 - Neural Network Fundamentals & Single-Neuron Forward Propagation
+**Current Phase:** Phase 09 - Tokenization & Embeddings  
 
 ## Project objective
 
 This repository is being developed incrementally into a C++ application for local large-language-model inference. Planned development includes inference-runtime integration, CPU and GPU execution, benchmarking, and CUDA experiments.
 
-The application has an interactive command-line interface (CLI), reusable application data contracts, and a modular architecture with CLI, application, and inference-backend responsibilities. The CLI supports `help`, `status`, and `exit`. The application depends on the `InferenceBackend` abstraction and receives a `MockInferenceBackend` through dependency injection. Phase 05 adds reusable configuration validation; the repository has separate dependency-free CTest executables for configuration validation, Tensor representation, Tensor operations, and neural-network fundamentals. Phase 08 adds scalar activation functions, element-wise tensor activation, and a single-neuron forward calculation using the existing vector dot product. **No model is loaded and no real inference runtime, CUDA code, or external library is included at this stage.** Future Phases should extend this repository while preserving its project identity and established engineering decisions.
+The C++ application has an interactive command-line interface (CLI), reusable application data contracts, and a modular architecture with CLI, application, and inference-backend responsibilities. The CLI supports `help`, `status`, and `exit`. The application depends on the `InferenceBackend` abstraction and receives a `MockInferenceBackend` through dependency injection. Phase 05 adds reusable configuration validation; the repository has four dependency-free CTest executables for configuration validation, Tensor representation, Tensor operations, and neural-network fundamentals. Phase 08 adds scalar activation functions, element-wise tensor activation, and a single-neuron forward calculation using the existing vector dot product. **The C++ application still has no loaded model or real inference runtime, and it does not use CUDA or external C++ libraries.** Phase 09 adds a separate, optional Python reference experiment using PyTorch and Hugging Face Transformers; it does not modify or link to the C++ application. Future work should extend this repository while preserving its project identity and established engineering decisions.
 
 ## Current data models
 
@@ -102,11 +102,35 @@ const float tanh_output = workbench::neuronForward(
 
 This is a single-neuron educational CPU implementation. It does not add dense layers, training, backpropagation, loss functions, optimizers, automatic differentiation, CUDA, external ML libraries, model loading, or inference. Details and trade-offs are documented in [docs/Phase-08-neural-network-fundamentals.md](docs/Phase-08-neural-network-fundamentals.md).
 
+## Phase 09 - Tokenization & Embeddings
+
+The current repository milestone adds an isolated Python experiment at `experiments/tokenization_embeddings/`. It uses Hugging Face `AutoTokenizer` and `AutoModel` with the default checkpoint `distilbert/distilbert-base-uncased` to inspect real WordPiece tokens, token IDs, special tokens, attention masks, the learned input embedding table, token lookup vectors, and contextualized encoder representations. The model ID and input sentence are configurable. The script runs on CPU and uses `model.eval()` with `torch.inference_mode()`; it does not train, generate text, or integrate Python into the C++ application. DistilBERT is a BERT-family encoder pretrained with masked language modeling, not a decoder-only autoregressive generator.
+
+The Python experiment is independent of CMake and the existing C++ dependencies. It has its own `requirements.txt` and setup guide. From the repository root, the Windows setup starts with:
+
+```powershell
+cd experiments/tokenization_embeddings
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+Install the CPU build of PyTorch using the [official PyTorch installation selector](https://pytorch.org/get-started/locally/) (choose your operating system, Pip, Python, and CPU), then install the experiment requirements and run it:
+
+```powershell
+python -m pip install -r requirements.txt
+python explore_tokenization_embeddings.py
+python explore_tokenization_embeddings.py "Transformers turn language into numerical representations."
+```
+
+Linux and macOS commands, model selection, expected output sections, and explanations are in [experiments/tokenization_embeddings/README.md](experiments/tokenization_embeddings/README.md). The first run downloads model and tokenizer files from the Hugging Face Hub unless they are already cached. Virtual environments, caches, and downloaded weights are not included in the repository.
+
 ## Prerequisites
 
 - CMake 3.16 or newer.
 - A C++ compiler with C++17 support, such as MSVC, GCC, or Clang.
 - Git, if you want to initialize and maintain the repository history.
+- Python 3.11 or newer, PyTorch, and Hugging Face Transformers only if you want to run the optional Phase 09 experiment.
 
 No third-party C++ dependencies are required.
 
@@ -137,6 +161,11 @@ cpp-ai-inference-gpu-lab/
 ├── CMakeLists.txt
 ├── README.md
 ├── .gitignore
+├── experiments/
+│   └── tokenization_embeddings/
+│       ├── explore_tokenization_embeddings.py
+│       ├── requirements.txt
+│       └── README.md
 ├── include/
 │   └── workbench/
 │       ├── models.hpp
@@ -171,7 +200,8 @@ cpp-ai-inference-gpu-lab/
     ├── Phase-05-resource-management.md
     ├── Phase-06-tensor-fundamentals.md
     ├── Phase-07-linear-algebra.md
-    └── Phase-08-neural-network-fundamentals.md
+    ├── Phase-08-neural-network-fundamentals.md
+    └── phase-09-tokenization-embeddings.md
 ```
 
 The repository contains only the files needed by the completed Phases. New directories and modules will be introduced when later features require them.
@@ -286,14 +316,14 @@ Run the following from the project root if this repository has not already been 
 
 ```sh
 git init
-git add CMakeLists.txt README.md .gitignore include src tests docs
-git commit -m "Add CPU tensor operations and tests"
+git add CMakeLists.txt README.md .gitignore include src tests docs experiments
+git commit -m "Add Phase 09 tokenization and embeddings experiment"
 ```
 
 Build output is ignored by `.gitignore`. The distributable project ZIP intentionally excludes the `.git` directory.
 
 ## Engineering decisions and Phase documentation
 
-The initial tooling and architecture decisions are documented in [docs/Phase-01-setup.md](docs/Phase-01-setup.md). Phase 02's function responsibilities, input handling, command flow, and design trade-offs are documented in [docs/Phase-02-cli.md](docs/Phase-02-cli.md). Phase 03's data contracts, type choices, composition, const references, and extension trade-offs are documented in [docs/Phase-03-data-modeling.md](docs/Phase-03-data-modeling.md). Phase 04's layer responsibilities, backend abstraction, polymorphism, dependency injection, and alternatives are documented in [docs/Phase-04-architecture.md](docs/Phase-04-architecture.md). Phase 05's lifetime and ownership choices, RAII, smart-pointer trade-offs, configuration validation, error-handling strategy, and CTest setup are documented in [docs/Phase-05-resource-management.md](docs/Phase-05-resource-management.md). Phase 06's tensor concepts, flat data representation, row-major indexing, class invariants, exception behavior, and testing are documented in [docs/Phase-06-tensor-fundamentals.md](docs/Phase-06-tensor-fundamentals.md). Phase 07's CPU tensor operations, compatibility rules, row-major matrix multiplication, complexity, and test coverage are documented in [docs/Phase-07-linear-algebra.md](docs/Phase-07-linear-algebra.md). Phase 08's activation functions, stable sigmoid calculation, tensor activation, single-neuron forward propagation, and testing decisions are documented in [docs/Phase-08-neural-network-fundamentals.md](docs/Phase-08-neural-network-fundamentals.md).
+The Phase 09 experiment concepts and implementation are documented in [docs/phase-09-tokenization-embeddings.md](docs/phase-09-tokenization-embeddings.md). The Python-specific setup and usage guide is [experiments/tokenization_embeddings/README.md](experiments/tokenization_embeddings/README.md). The initial tooling and architecture decisions are documented in [docs/Phase-01-setup.md](docs/Phase-01-setup.md). Phase 02's function responsibilities, input handling, command flow, and design trade-offs are documented in [docs/Phase-02-cli.md](docs/Phase-02-cli.md). Phase 03's data contracts, type choices, composition, const references, and extension trade-offs are documented in [docs/Phase-03-data-modeling.md](docs/Phase-03-data-modeling.md). Phase 04's layer responsibilities, backend abstraction, polymorphism, dependency injection, and alternatives are documented in [docs/Phase-04-architecture.md](docs/Phase-04-architecture.md). Phase 05's lifetime and ownership choices, RAII, smart-pointer trade-offs, configuration validation, error-handling strategy, and CTest setup are documented in [docs/Phase-05-resource-management.md](docs/Phase-05-resource-management.md). Phase 06's tensor concepts, flat data representation, row-major indexing, class invariants, exception behavior, and testing are documented in [docs/Phase-06-tensor-fundamentals.md](docs/Phase-06-tensor-fundamentals.md). Phase 07's CPU tensor operations, compatibility rules, row-major matrix multiplication, complexity, and test coverage are documented in [docs/Phase-07-linear-algebra.md](docs/Phase-07-linear-algebra.md). Phase 08's activation functions, stable sigmoid calculation, tensor activation, single-neuron forward propagation, and testing decisions are documented in [docs/Phase-08-neural-network-fundamentals.md](docs/Phase-08-neural-network-fundamentals.md).
 
-The project retains its CMake-based build, C++17 requirement, compiler warning settings, and original application executable target. The CLI is implemented in `src/cli.cpp`, command coordination is handled by `src/application.cpp`, and `src/main.cpp` is the composition root. The four passive data structures remain in `models.hpp`; validation is implemented separately in `validation.cpp`; and the educational Tensor is implemented in `tensor.cpp` with its declaration in `tensor.hpp`. Numerical operations are implemented separately in `tensor_ops.cpp` and declared in `tensor_ops.hpp`. Neural-network fundamentals are implemented in `neural_network.cpp` and declared in `neural_network.hpp`, reusing the existing dot product. The application depends on `InferenceBackend`, not on the mock implementation. CTest runs separate validation, Tensor, Tensor-operation, and neural-network test executables without an external framework. No Python, PyTorch, Transformers, CUDA, llama.cpp, model files, inference libraries, or third-party C++ dependencies are introduced.
+The project retains its CMake-based build, C++17 requirement, compiler warning settings, and original application executable target. The CLI is implemented in `src/cli.cpp`, command coordination is handled by `src/application.cpp`, and `src/main.cpp` is the composition root. The four passive data structures remain in `models.hpp`; validation is implemented separately in `validation.cpp`; and the educational Tensor is implemented in `tensor.cpp` with its declaration in `tensor.hpp`. Numerical operations are implemented separately in `tensor_ops.cpp` and declared in `tensor_ops.hpp`. Neural-network fundamentals are implemented in `neural_network.cpp` and declared in `neural_network.hpp`, reusing the existing dot product. The application depends on `InferenceBackend`, not on the mock implementation. CTest runs separate validation, Tensor, Tensor-operation, and neural-network test executables without an external framework. The C++ application and CMake build remain free of Python, PyTorch, Transformers, CUDA, llama.cpp, model files, inference libraries, and third-party C++ dependencies. Python, PyTorch, and Transformers are used only by the isolated Phase 09 reference experiment.
